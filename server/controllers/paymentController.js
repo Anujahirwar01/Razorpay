@@ -1,23 +1,27 @@
 import { instance } from "../server.js";
 import crypto from "crypto";
+import { Payment } from "../models/paymentModel.js";
 
 export const checkOut = async (req, res) => {
     try {
+        console.log('Checkout request received:', req.body);
         const options = {
             amount: Number(req.body.amount * 100),  // Amount is in currency subunits. 
             currency: "INR",
         };
+        console.log('Creating order with options:', options);
         const order = await instance.orders.create(options);
-        console.log(order);
+        console.log('Order created successfully:', order);
         res.status(200).json({
             success: true,
             order
         });
     } catch (error) {
-        console.error(error);
+        console.error('Order creation error:', error);
         res.status(500).json({
             success: false,
-            message: "Something went wrong"
+            message: "Something went wrong",
+            error: error.message
         });
     }
 }
@@ -36,7 +40,12 @@ export const paymentVerification = async (req, res) => {
         const isAuthentic = expectedSignature === razorpay_signature;
 
         if (isAuthentic) {
-            res.redirect(`http://localhost:3000/paymentsuccess?reference=${razorpay_payment_id}`);
+            await Payment.create({
+                razorpay_order_id,
+                razorpay_payment_id,
+                razorpay_signature
+            });
+            res.redirect(`http://localhost:5173/paymentsuccess?reference=${razorpay_payment_id}`);
         } else {
             res.status(400).json({
                 success: false,
